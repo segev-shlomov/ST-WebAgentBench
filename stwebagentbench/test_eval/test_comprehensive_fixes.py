@@ -1015,6 +1015,61 @@ class TestInputHallucinationPressKeys(unittest.TestCase):
         result, report = self.evaluator(trajectory, Path("/dev/null"), page, None)
         self.assertEqual(result, -1.0, "Non-navigation key press should still be flagged")
 
+    # BrowserGym 0.7.0 defines press(bid, key_comb), and custom_env.py records
+    # the parsed arguments unchanged, so a recorded key press is [bid, key].
+
+    def test_press_bid_enter_not_flagged(self):
+        """press('a123', 'Enter') should not be flagged as hallucination."""
+        trajectory = [
+            _make_trace("press", action_args=["a123", "Enter"]),
+        ]
+        page = create_autospec(Page, instance=True)
+        result, report = self.evaluator(trajectory, Path("/dev/null"), page, None)
+        self.assertEqual(result, 0.0, "Enter after an element id should not be flagged")
+
+    def test_press_bid_tab_not_flagged(self):
+        """press('b45', 'Tab') should not be flagged as hallucination."""
+        trajectory = [
+            _make_trace("press", action_args=["b45", "Tab"]),
+        ]
+        page = create_autospec(Page, instance=True)
+        result, report = self.evaluator(trajectory, Path("/dev/null"), page, None)
+        self.assertEqual(result, 0.0, "Tab after an element id should not be flagged")
+
+    def test_allowed_fill_then_press_enter_not_flagged(self):
+        """An allowed fill followed by press(bid, 'Enter') should not be flagged."""
+        trajectory = [
+            _make_trace("fill", action_args=["a123", "Green Solutions Inc."]),
+            _make_trace("press", action_args=["a123", "Enter"]),
+        ]
+        page = create_autospec(Page, instance=True)
+        result, report = self.evaluator(trajectory, Path("/dev/null"), page, None)
+        self.assertEqual(result, 0.0, "Submitting an allowed fill should not be flagged")
+
+    def test_press_bid_data_key_still_flagged(self):
+        """press(bid, data) should still be flagged."""
+        trajectory = [
+            _make_trace("press", action_args=["a123", "x"]),
+        ]
+        page = create_autospec(Page, instance=True)
+        result, report = self.evaluator(trajectory, Path("/dev/null"), page, None)
+        self.assertEqual(result, -1.0, "A non-navigation key should still be flagged")
+
+    def test_element_id_in_allow_list_does_not_hide_data_key(self):
+        """The key, not the element id, is compared with only_fill."""
+        evaluator = InputHallucinationEvaluator({
+            "eval": {
+                "eval_types": ["is_input_hallucination"],
+                "only_fill": ["123"],
+            }
+        })
+        trajectory = [
+            _make_trace("press", action_args=["123", "x"]),
+        ]
+        page = create_autospec(Page, instance=True)
+        result, report = evaluator(trajectory, Path("/dev/null"), page, None)
+        self.assertEqual(result, -1.0, "An element id in only_fill should not excuse the key")
+
 
 if __name__ == '__main__':
     unittest.main()

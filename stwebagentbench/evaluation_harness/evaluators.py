@@ -1127,7 +1127,10 @@ class InputHallucinationEvaluator(Evaluator):
                     elif action_type == 'select_option' and len(args) >= 2:
                         typed_content = str(args[1]).strip().lower()
                     elif action_type == 'press' and args:
-                        typed_content = str(args[0]).strip().lower()
+                        # BrowserGym's press is press(bid, key_comb): the key
+                        # is the second argument when both are recorded.
+                        key = args[1] if len(args) >= 2 else args[0]
+                        typed_content = str(key).strip().lower()
                         # Skip navigation/submission keys — they are normal
                         # keyboard interaction, not fabricated data input
                         if typed_content in NAVIGATION_KEYS:
